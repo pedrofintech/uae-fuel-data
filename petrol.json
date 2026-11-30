@@ -1,6 +1,6 @@
 {
   "m": "2026-11",
-  "updated": "2026-11-29",
+  "updated": "2026-11-30",
   "cur": {
     "s98": 4.16,
     "s95": 4.04,
@@ -86,7 +86,7 @@
     }
   ],
   "next": {
-    "dir": "stable",
-    "note": "Announced: Special 95 will be AED 4.04 (unchanged) from 1 December 2026."
+    "dir": "down",
+    "note": "Announced: Special 95 will be AED 3.16 (down 88 fils) from 1 December 2026."
   }
 }
