@@ -47,6 +47,12 @@ FUEL_PATTERNS = {
 # exige casa decimal (3.6, 3.40) para nunca apanhar anos como "2026"
 PRICE_RE = r"[^0-9]{0,90}?(\d\.\d{1,2})\b"
 
+# Diferencas entre gasolinas (AED/litro) nos precos oficiais: 11-12 fils entre
+# Super 98 e Special 95, 7-8 fils entre Special 95 e E-Plus 91. Se a pagina tiver
+# as colunas noutra ordem, os precos ficam trocados e estas diferencas falham.
+GAP_98_95 = (0.08, 0.15)
+GAP_95_91 = (0.04, 0.11)
+
 
 def fetch(url, timeout=25):
     try:
@@ -95,14 +101,23 @@ def parse_prices(html, ym):
         return None
     if max(out.values()) / min(out.values()) > 2.5:
         return None
+    for (lo, hi), gap in ((GAP_98_95, out["s98"] - out["s95"]),
+                          (GAP_95_91, out["s95"] - out["e91"])):
+        if not lo - 1e-9 <= gap <= hi + 1e-9:
+            print(f"  rejeitado, colunas provavelmente trocadas: {out}")
+            return None
     return {k: round(v, 2) for k, v in out.items()}
 
 
-def find_prices(ym):
+def find_prices(ym, reject=None):
+    """reject: precos a recusar (uma pagina pode falar do mes novo e mostrar os antigos)."""
     label = month_label(ym)
     for url in SOURCES:
         print(f"Fonte: {url} (a procurar {label})")
         p = parse_prices(fetch(url), ym)
+        if p and p == reject:
+            print("  rejeitado, iguais aos precos do mes anterior")
+            continue
         if p:
             print(f"  OK: {p}")
             return p
@@ -161,7 +176,8 @@ def main():
 
     # 1) novo mes em vigor?
     if data["m"] != tm:
-        p = find_prices(tm)
+        # nos dois primeiros dias, precos iguais aos antigos sao quase sempre pagina por atualizar
+        p = find_prices(tm, reject=data["cur"] if now.day <= 2 else None)
         if p:
             if data["m"] == shift_month(tm, -1):
                 data["prev"] = data["cur"]
@@ -179,7 +195,7 @@ def main():
     announced = None
     if data["m"] == tm and now.day >= 28:
         nm = shift_month(tm, 1)
-        announced = find_prices(nm)
+        announced = find_prices(nm, reject=data["cur"])
         if announced:
             diff = announced["s95"] - data["cur"]["s95"]
             dir_ = "up" if diff >= 0.005 else ("down" if diff <= -0.005 else "stable")
